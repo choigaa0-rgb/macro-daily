@@ -1,10 +1,12 @@
 // 구글 스프레드시트에서 최근 기록 불러오기 (읽기 전용이라 비밀번호 없이 열람 가능)
 // 주소: /api/history?sheet=데일리&limit=30
 
-const { sendJson, fetchWithTimeout } = require('./_lib');
+const { sendJson, fetchWithTimeout, role } = require('./_lib');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: '읽기 전용입니다.' });
+  // 화면에서 '내가 어떤 권한인지'만 확인 (admin / showcase / demo). 비밀번호 값은 돌려주지 않음
+  if (new URL(req.url, 'http://x').searchParams.get('whoami') === '1') return sendJson(res, 200, { ok: true, role: role(req) || 'none' });
   const hook = process.env.SHEET_WEBHOOK_URL;
   if (!hook) return sendJson(res, 500, { ok: false, error: 'SHEET_WEBHOOK_URL이 설정되지 않았습니다.' });
 

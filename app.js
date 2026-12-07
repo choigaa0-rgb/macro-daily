@@ -21,7 +21,22 @@
   };
   const settings = () => store.get('md-settings', { passcode: '', sheetUrl: '', mock: false });
   // 비밀번호를 저장하지 않은 방문자에게는 만들기·저장·내 결론 같은 운영자용 요소를 숨긴다 (서버에서도 따로 막음)
-  const applyRole = () => document.body.classList.toggle('visitor', !settings().passcode);
+  // 권한별 화면: 비밀번호 없음 → visitor(운영자 요소 숨김), 시연용 비밀번호 → showcase(저장 버튼만 숨김), 관리자 → 전부
+  const applyRole = () => {
+    const hasPass = !!settings().passcode;
+    document.body.classList.toggle('visitor', !hasPass);
+    document.body.classList.remove('showcase');
+    if (!hasPass) return;
+    api('/api/history?whoami=1').then((j) => {
+      if (j.role === 'showcase') {
+        document.body.classList.add('showcase');
+        if (!store.get('md-showcase-told', false)) { toast('시연 모드예요. 다시 만들기 등 AI 기능을 모두 쓸 수 있고, 결과는 저장되지 않아요.', 'ok'); store.set('md-showcase-told', true); }
+      } else if (j.role !== 'admin') {
+        document.body.classList.add('visitor');
+        toast('비밀번호가 맞지 않아 보기 모드로 열었어요. 설정에서 비밀번호를 확인해 주세요.', 'err');
+      }
+    }).catch(() => {});
+  };
   // 소개 카드를 접거나 펴면 기억 (toggle 이벤트는 버블링되지 않아 캡처로 받음)
   document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'introCard') store.set('md-intro-closed', !e.target.open); }, true);
 
@@ -439,8 +454,8 @@
 
         <p class="hint">증권사 리포트와의 교차검증은 <a href="#" data-act="goto-brief">오늘의 브리핑</a>에서 합니다.</p>
 
-        <button class="btn primary block" id="saveDaily">구글 시트에 저장</button>
-        <div class="save-note" id="saveNote">같은 날짜로 다시 저장하면 그날 기록을 덮어씁니다.</div>
+        <button class="btn primary block admin-only" id="saveDaily">구글 시트에 저장</button>
+        <div class="save-note admin-only" id="saveNote">같은 날짜로 다시 저장하면 그날 기록을 덮어씁니다.</div>
       </details>`;
   }
 
@@ -1007,8 +1022,8 @@
         </details>
         <details class="x-det" id="xScore"><summary><b>③ 사후 채점</b><span class="muted">출처별 5거래일 전망 적중률</span></summary>
         <div id="crossScore"></div></details>
-        <button class="btn primary block op-only" id="saveBrief" type="button">오늘 브리핑 시트에 저장</button>
-        <div class="save-note op-only" id="saveNoteBrief">AI 결론·전망·교차검증 결과가 그날 기록에 함께 저장돼 나중에 적중률이 채점됩니다.</div>
+        <button class="btn primary block op-only admin-only" id="saveBrief" type="button">오늘 브리핑 시트에 저장</button>
+        <div class="save-note op-only admin-only" id="saveNoteBrief">AI 결론·전망·교차검증 결과가 그날 기록에 함께 저장돼 나중에 적중률이 채점됩니다.</div>
       </div>`;
   }
 
@@ -1664,7 +1679,7 @@
             <label class="fld wide"><span>무엇을 놓쳤나 / 무엇을 배웠나</span><textarea data-key="배운 점" rows="3"></textarea></label>
             <label class="fld wide"><span>다음 주 뷰</span><textarea data-key="다음 주 뷰" rows="3"></textarea></label>
             <label class="fld wide"><span>다음 주 이벤트 캘린더</span><textarea data-key="다음 주 이벤트" rows="3" placeholder="월: … / 수: FOMC 의사록 / 금: 고용"></textarea></label>
-            <button class="btn primary block" id="saveWeekly">주간 기록 저장</button>
+            <button class="btn primary block admin-only" id="saveWeekly">주간 기록 저장</button>
           </div>
         </aside>
       </div>`;
