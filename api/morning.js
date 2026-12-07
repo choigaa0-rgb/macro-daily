@@ -7,7 +7,7 @@
 // 필요한 환경변수: CRON_SECRET(크론 인증), MORNING_MAIL_TO(받는 주소), SHEET_WEBHOOK_URL, SHEET_SECRET, GEMINI_API_KEY
 // 선택: DASHBOARD_URL(메일 속 링크. 없으면 요청 주소로 만듦)
 
-const { sendJson, fetchWithTimeout, callGemini, sheetRows, cleanChoice, cleanChief } = require('./_lib');
+const { sendJson, fetchWithTimeout, callGemini, sheetRows, cleanChoice, cleanChief, cleanForecast } = require('./_lib');
 const { collectMarket } = require('./market');
 const { fetchNews, marketHeadlines, headlinesText } = require('./_data');
 const S = require('../signals.js');
@@ -176,7 +176,7 @@ module.exports = async (req, res) => {
     const budget = 50000 - (Date.now() - started);
     if (budget > 10000) {
       const r = await callGemini({ system: PROMPT, parts: [{ text: `날짜: ${date}\n\n${analyst}` }], temperature: 0.5, json: true, maxOutputTokens: 3500, budgetMs: budget, primaryMs: Math.min(28000, budget - 12000) });
-      if (r.ok) { D = parseJson(r.text); model = r.model; if (!D) aiError = 'AI 응답 형식 오류'; else { cleanChief(D.chief); if (D.risk) D.risk.balance = cleanChoice('balance', D.risk.balance); } } else aiError = r.error;
+      if (r.ok) { D = parseJson(r.text); model = r.model; if (!D) aiError = 'AI 응답 형식 오류'; else { cleanChief(D.chief); ['bull', 'bear'].forEach((s) => { if (D[s] && D[s].forecast) cleanForecast(D[s].forecast); }); if (D.risk) D.risk.balance = cleanChoice('balance', D.risk.balance); } } else aiError = r.error;
     } else aiError = '데이터 수집이 오래 걸려 AI 토론을 건너뜀';
     steps.push(D ? `AI 토론 (${model})` : `AI 토론 실패: ${aiError}`);
 

@@ -237,9 +237,24 @@ function cleanChoice(key, v) {
   const hit = opts.filter((o) => t.includes(o));
   return hit.length === 1 ? hit[0] : t; // 문장으로 답했으면 원문 유지
 }
+// 5거래일 전망은 '상승·보합·하락' 중 하나만 받는다. 숫자(목표 수준)나 문장으로 답하면 채점할 수 없으므로 비운다.
+const DIRS = ['상승', '보합', '하락'];
+function cleanDirection(v) {
+  if (typeof v !== 'string') return '';
+  const t = v.trim();
+  if (DIRS.includes(t)) return t;
+  const hit = DIRS.filter((d) => t.includes(d));
+  return hit.length === 1 ? hit[0] : '';
+}
+function cleanForecast(fc) {
+  if (!fc || typeof fc !== 'object') return fc;
+  Object.keys(fc).forEach((k) => { fc[k] = cleanDirection(fc[k]); });
+  return fc;
+}
 function cleanChief(chief) {
   if (!chief || typeof chief !== 'object') return chief;
   ['이야기', '국면 판단', '뷰 변화'].forEach((k) => { if (k in chief) chief[k] = cleanChoice(k, chief[k]); });
+  if (chief['전망']) cleanForecast(chief['전망']);
   return chief;
 }
 
@@ -257,4 +272,4 @@ async function retrySkip({ sheet, field, cutoffMin, now = new Date() }) {
   return '';
 }
 
-module.exports = { NEED_PASS, DEMO_NO_SAVE, demoGate, role, sendJson, checkPasscode, fetchWithTimeout, readBody, callGemini, listModels, pickLight, sheetPost, sheetRows, isAuthorized, parseJsonLoose, kstDate, cleanChoice, cleanChief, retrySkip, kstMinutes };
+module.exports = { NEED_PASS, DEMO_NO_SAVE, demoGate, role, sendJson, checkPasscode, fetchWithTimeout, readBody, callGemini, listModels, pickLight, sheetPost, sheetRows, isAuthorized, parseJsonLoose, kstDate, cleanChoice, cleanChief, cleanDirection, cleanForecast, retrySkip, kstMinutes };
