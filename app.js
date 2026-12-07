@@ -954,6 +954,7 @@
       <div class="card" id="crossCard">
         <h2>교차검증 <span class="muted">AI 분석이 맞는지 세 가지로 확인</span></h2>
         <div class="x-sum" id="crossSum"></div>
+        <p class="muted small x-hint">칸을 누르면 자세히 펼쳐져요.</p>
         <details class="x-det" id="xData"><summary><b>① 데이터 대조</b><span class="muted">AI 문장 속 숫자를 실제 데이터와 비교 (자동)</span></summary><div id="crossAuto"></div></details>
         <details class="x-det" id="xReport"><summary><b>② 증권사 리포트 대조</b><span class="muted">아침: 모닝 리포트와 시각 비교 · 장 마감 후: 마감 리포트로 복기</span></summary>
           <div class="report-block cross-report">
@@ -1055,7 +1056,11 @@
     const fc = fcCells ? `<div class="fc-grid">${fcCells}</div>` : '<p class="muted small">오늘은 AI가 방향(상승·보합·하락) 형식으로 답하지 않아 전망을 채점하지 않습니다.</p>';
     // 국면은 AI 센터장 '결론 세부'의 국면 판단 한 곳에서만 보여준다 (두 곳에서 다르게 나오던 문제)
     const SIG_KEYS = ['curve', 'stockRate', 'alignment', 'dollar', 'korea'];
-    const sigRows = SIG_KEYS.map((k) => sig[k] ? `<li title="${esc(SIGNAL_HELP[k] || '')}"><div class="sg-top"><span class="sg-l">${esc(SIGNAL_TITLES[k])}</span><span class="sg-v ${sig[k].tone}">${esc(sig[k].name)}</span></div>${sig[k].meaning ? `<div class="sg-m">${esc(sig[k].meaning)}</div>` : ''}</li>` : '').join('');
+    // 오늘 뚜렷한 신호만 먼저 보여주고, '보합·방향성 약함' 같은 조용한 신호는 접어 둔다
+    const sigLi = (k) => `<li title="${esc(SIGNAL_HELP[k] || '')}"><div class="sg-top"><span class="sg-l">${esc(SIGNAL_TITLES[k])}</span><span class="sg-v ${sig[k].tone}">${esc(sig[k].name)}</span></div>${sig[k].meaning ? `<div class="sg-m">${esc(sig[k].meaning)}</div>` : ''}</li>`;
+    const sigLoud = SIG_KEYS.filter((k) => sig[k] && sig[k].tone !== 'neutral');
+    const sigQuiet = SIG_KEYS.filter((k) => sig[k] && sig[k].tone === 'neutral');
+    const sigRows = sigLoud.length || sigQuiet.length ? `${sigLoud.map(sigLi).join('') || '<li class="muted">오늘은 뚜렷한 신호가 없어요.</li>'}${sigQuiet.length ? `<li class="sg-quiet"><details><summary class="muted small">뚜렷한 신호 없음 ${sigQuiet.length}개 (${sigQuiet.map((k) => esc(SIGNAL_TITLES[k])).join(' · ')})</summary><ul class="sig-list">${sigQuiet.map(sigLi).join('')}</ul></details></li>` : ''}` : '';
     const sigHelp = `<details class="sg-help"><summary>용어 풀이</summary><dl>${SIG_KEYS.filter((k) => SIGNAL_HELP[k]).map((k) => `<dt>${esc(SIGNAL_TITLES[k])}</dt><dd>${esc(SIGNAL_HELP[k])}</dd>`).join('')}</dl></details>`;
     const sv = sig.sectors;
     const meta = `${src ? `${esc(src.source)}${src.at ? ` · ${esc(src.at)}` : ''}${src.model ? ` · ${esc(src.model)}` : ''}` : '아직 오늘 브리핑이 없습니다'}${sig.signalDate ? ` · 미국 ${esc(sig.signalDate)} 종가 기준` : ''}`;
@@ -1164,6 +1169,8 @@
       <span class="x-l">${no} ${label}</span><span class="x-v">${esc(val)}</span><span class="x-s">${esc(sub)}</span></button>`;
     box.innerHTML = cell('①', '데이터 대조', d, 'xData') + cell('②', '증권사 리포트', r, 'xReport') + cell('③', '사후 적중률 (AI)', sc, 'xScore');
     if (v && v.bad && !state.xDataAutoOpened) { state.xDataAutoOpened = true; const el = $('#xData'); if (el) el.open = true; }
+    // 다시 그려도 펼쳐진 상세의 칸 표시는 유지
+    ['xData', 'xReport', 'xScore'].forEach((id) => { const d = $('#' + id), c = box.querySelector(`[data-val="${id}"]`); if (d && c) c.classList.toggle('on', d.open); });
   }
 
   async function makeBriefNow() {
@@ -1698,8 +1705,9 @@
       return `<span class="muted">${arrow} ${esc(x.status)}</span>`;
     };
     box.innerHTML = !shown.length ? `<div class="card"><p class="muted">아직 채점할 전망이 없어요. 아침 자동 브리핑이 쌓이면 여기에 적중률이 나와요.</p></div>` : `
-      <div class="actor-grid">${shown.map((a) => { const t = actors.byActor[a.name]; return `<div class="actor ${best && best.name === a.name ? 'best' : ''}">
-        <div class="ac-l">${esc(a.label)}${best && best.name === a.name ? ' <span class="badge good">가장 정확</span>' : ''}</div>
+      <p class="muted small base-note">전망은 상승·보합·하락 셋 중 하나라서, 무작위로 골라도 적중률은 약 <b>33%</b>예요. 이 기준선보다 얼마나 높은지를 보세요.</p>
+      <div class="actor-grid">${shown.map((a) => { const t = actors.byActor[a.name]; const r = t.total ? t.hit / t.total : null; const vs = r == null ? '' : r >= 0.43 ? ' <span class="badge good">기준선보다 높음</span>' : r <= 0.23 ? ' <span class="badge bad">기준선보다 낮음</span>' : ' <span class="badge neutral">기준선 수준</span>'; return `<div class="actor">
+        <div class="ac-l">${esc(a.label)}${vs}</div>
         <div class="ac-v">${t.total ? pct(t) : '–'}</div>
         <div class="ac-s">${t.total ? `${t.hit}/${t.total} 적중 · ${t.days}일` : '아직 채점 전'}${t.pending ? ` · 대기 ${t.pending}` : ''}</div>
         <div class="ac-bars">${S.FORECASTS.map((f) => { const g = grid[a.name][f.key]; const w = g.total ? Math.round((g.hit / g.total) * 100) : 0; return `<div class="ac-bar"><span>${esc(f.label.replace('미국 ', ''))}</span><i><b style="width:${w}%"></b></i><em>${g.total ? `${w}%` : '–'}</em></div>`; }).join('')}</div>
@@ -1781,10 +1789,14 @@
       </tbody></table>
       <p class="muted small">한국 시간으로 미국 장 다음에 열리는 서울 장과 비교했어요. 횟수가 적은 줄(5회 미만)은 참고만 하세요. 상관관계이지 인과는 아닙니다.</p>` : ''}
 
-      <h3 class="ins-h">어떤 날 AI 전망이 잘 맞았나 <span class="muted">5거래일 방향 적중률</span></h3>
-      ${anyScored ? `<div class="ins-groups">${groups.map(([name, g]) => `<div><div class="ins-gn">${esc(name)}</div><table class="g-table">${g.map(([k, t]) => `<tr><td>${esc(k)}</td><td class="mono">${pctS(t.hit, t.total)}</td><td class="muted">${t.hit}/${t.total}</td></tr>`).join('')}</table></div>`).join('')}</div>
-        <p class="muted small">채점이 쌓일수록 정확해져요. 표본이 적을 때는 방향만 참고하세요.</p>`
-      : '<p class="muted">5거래일 채점이 시작되면 리스크팀 판단·국면·증권사 일치 여부별로 나눠서 보여줘요.</p>'}
+      ${(() => {
+        // 조건별(리스크팀 판단·국면·증권사 일치) 적중률은 칸마다 채점이 30건 이상 쌓인 뒤에만 보여준다. 표본이 적으면 착시만 준다.
+        const MIN_N = 30;
+        const enough = anyScored && groups.some(([, g]) => g.some(([, t]) => t.total >= MIN_N));
+        if (!enough) return `<p class="muted small">조건별 적중률(리스크팀 판단·국면·증권사 일치 여부)은 한 조건에 채점이 ${MIN_N}건 이상 쌓이면 보여드려요. 지금은 표본이 적어 결론을 내기 어려워요.</p>`;
+        return `<h3 class="ins-h">어떤 날 AI 전망이 잘 맞았나 <span class="muted">5거래일 방향 적중률 · 채점 ${MIN_N}건 이상인 조건만</span></h3>
+        <div class="ins-groups">${groups.map(([name, g]) => { const ok = g.filter(([, t]) => t.total >= MIN_N); return ok.length ? `<div><div class="ins-gn">${esc(name)}</div><table class="g-table">${ok.map(([k, t]) => `<tr><td>${esc(k)}</td><td class="mono">${pctS(t.hit, t.total)}</td><td class="muted">${t.hit}/${t.total}</td></tr>`).join('')}</table></div>` : ''; }).join('')}</div>`;
+      })()}
     </div>`;
   }
   function renderWeekDaily() {
@@ -2141,7 +2153,17 @@
         if (a === 'goto-conclusion') { gotoTab('daily'); if ($('#myConcl')) $('#myConcl').open = true; setTimeout(() => $('#conclusionPanel').scrollIntoView({ behavior: 'smooth' }), 50); return; }
         if (a === 'goto-center') { e.preventDefault(); gotoTab('center'); return; }
         if (a === 'goto') { e.preventDefault(); gotoTab(act.dataset.val); return; }
-        if (a === 'x-open') { const el = $('#' + act.dataset.val); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } if (act.dataset.val === 'xScore' && !state.scored && $('[data-act="load-scores"]')) $('[data-act="load-scores"]').click(); return; }
+        if (a === 'x-open') {
+          // 요약 칸을 누르면 그 상세만 펼치고, 다시 누르면 접는다 (상세 제목줄은 요약 칸과 겹쳐서 숨김)
+          const el = $('#' + act.dataset.val);
+          if (el) {
+            const willOpen = !el.open;
+            ['xData', 'xReport', 'xScore'].forEach((id) => { const d = $('#' + id); if (d) d.open = false; });
+            el.open = willOpen;
+            document.querySelectorAll('#crossSum .x-cell').forEach((c) => c.classList.toggle('on', willOpen && c.dataset.val === act.dataset.val));
+            if (willOpen) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          if (act.dataset.val === 'xScore' && !state.scored && $('[data-act="load-scores"]')) $('[data-act="load-scores"]').click(); return; }
         if (a === 'ind-region') { state.indRegion = act.dataset.val; renderIndustry(); return; }
         if (a === 'sec-period') { state.secPeriod = act.dataset.val; renderSectors(); return; }
         if (a === 'sec-fill') { sectorFill(); return; }
