@@ -180,6 +180,30 @@
     korea: '미국 장의 움직임이 다음 서울 장(코스피·원달러)에 같은 방향으로 이어졌나',
     phase: '성장과 물가의 방향으로 본 경기 국면: 골디락스(성장↑물가↓), 리플레이션(성장↑물가↑), 스태그플레이션(성장↓물가↑), 디플레이션(성장↓물가↓)',
   };
+  // '오늘의 용어': 그날 결론에 처음 나오는 어려운 말 하나를 풀어 준다 (긴 말부터 찾음)
+  const TERMS = [
+    ['베어 플래트닝', '금리가 오르면서 단기금리가 장기금리보다 더 오르는 것. 중앙은행 긴축 기대가 커질 때 주로 나타나요.'],
+    ['베어 스티프닝', '금리가 오르면서 장기금리가 더 오르는 것. 물가·재정 부담이나 장기 성장 기대를 반영해요.'],
+    ['불 스티프닝', '금리가 내리면서 단기금리가 더 내리는 것. 금리 인하 기대가 커질 때 주로 나타나요.'],
+    ['불 플래트닝', '금리가 내리면서 장기금리가 더 내리는 것. 경기 둔화 우려가 커질 때 주로 나타나요.'],
+    ['스태그플레이션', '경기는 나빠지는데 물가는 오르는 상황. 주식·채권 모두에 불리한 국면이에요.'],
+    ['디스인플레이션', '물가가 오르긴 하지만 오르는 속도가 느려지는 것. 물가 하락(디플레이션)과는 달라요.'],
+    ['리플레이션', '경기와 물가가 함께 오르는 국면. 경기민감주·원자재에 유리한 편이에요.'],
+    ['골디락스', '경기는 좋고 물가는 안정된 상태. 주식, 특히 성장주에 유리한 국면이에요.'],
+    ['디커플링', '보통 함께 움직이던 두 시장이 따로 움직이는 것. 예: 미국 증시는 오르는데 한국 증시는 내리는 날.'],
+    ['하이일드 스프레드', '신용등급이 낮은 회사채 금리와 국채 금리의 차이. 벌어지면 시장이 위험을 크게 느낀다는 뜻이에요.'],
+    ['기대인플레이션', '시장이 앞으로 예상하는 물가 상승률. 채권 가격에서 거꾸로 계산해요.'],
+    ['실질금리', '명목금리에서 기대인플레이션을 뺀 금리. 오르면 성장주·금 같은 자산에 부담이에요.'],
+    ['텀 프리미엄', '장기채를 오래 들고 있는 위험에 대한 추가 보상. 커지면 장기금리가 더 올라요.'],
+    ['역배열', '대형주·중형주·소형주가 고르게 오르지 못하고 순서가 깨진 상태. 상승이 일부 종목에만 몰렸다는 신호예요.'],
+    ['점도표', 'FOMC 위원들이 예상하는 앞으로의 기준금리를 점으로 찍은 표. 금리 경로 기대를 바꿔요.'],
+    ['FOMC', '미국 연준의 통화정책 회의. 기준금리를 정해요.'],
+    ['VIX', '미국 주식시장의 변동성(공포) 지수. 20을 넘으면 불안, 30을 넘으면 공포 구간으로 봐요.'],
+    ['수급', '누가 사고 누가 팔았는지. 한국 증시에서는 외국인·기관·개인의 매매 방향을 주로 봐요.'],
+    ['위험회피', '불안할 때 주식 같은 위험자산을 팔고 국채·달러·금 같은 안전자산으로 옮기는 흐름이에요.'],
+    ['펀더멘털', '기업이나 경제의 기초 체력. 실적, 성장성, 재무 상태 같은 것을 말해요.'],
+  ];
+  const todayTerm = (text) => { const t = String(text || ''); const hit = TERMS.find(([w]) => t.includes(w)); return hit ? { word: hit[0], mean: hit[1] } : null; };
   const SIGNAL_TITLES = { curve: '커브 패턴', stockRate: '주식 × 금리 조합', alignment: '지수 배열', dollar: '달러 움직임의 원인', vix: 'VIX 구간', korea: '한국 전이', decompose: '10년물 분해', hy: '신용시장', phase: '국면 신호' };
 
   function field(f) {
@@ -1064,6 +1088,21 @@
     const sigHelp = `<details class="sg-help"><summary>용어 풀이</summary><dl>${SIG_KEYS.filter((k) => SIGNAL_HELP[k]).map((k) => `<dt>${esc(SIGNAL_TITLES[k])}</dt><dd>${esc(SIGNAL_HELP[k])}</dd>`).join('')}</dl></details>`;
     const sv = sig.sectors;
     const meta = `${src ? `${esc(src.source)}${src.at ? ` · ${esc(src.at)}` : ''}${src.model ? ` · ${esc(src.model)}` : ''}` : '아직 오늘 브리핑이 없습니다'}${sig.signalDate ? ` · 미국 ${esc(sig.signalDate)} 종가 기준` : ''}`;
+    // 결론을 읽기 전에 알아야 할 것: AI가 본 데이터의 날짜, 숫자 대조 결과, 데이터 지연 경고
+    const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+    const snapI = state.aiSnap && state.aiSnap.items;
+    const usD = snapI && snapI.spx ? md(snapI.spx.date) : '';
+    const krD = snapI && snapI.kospi ? md(snapI.kospi.date) : '';
+    const basis = usD || krD ? `AI가 본 데이터: ${usD ? `미국 ${usD}` : ''}${usD && krD ? ' · ' : ''}${krD ? `한국 ${krD}` : ''} 종가 기준. 위 지표 카드는 지금 시점 값이라 다를 수 있어요.` : '';
+    const vNow = b ? verifyNow() : null;
+    const cautions = [];
+    if (vNow && vNow.bad) cautions.push(`AI 문장 속 숫자 ${vNow.bad}개가 실제 데이터와 달라요`);
+    if (state.aiSnap && state.aiSnap.warn) cautions.push(state.aiSnap.warn);
+    const chTag = !b ? '' : cautions.length ? '<span class="ch-warn">주의해서 보기</span>' : vNow && vNow.list.length ? `<span class="ch-ok">숫자 ${vNow.ok}개 확인</span>` : '';
+    const term = b ? todayTerm([D.headline, b['종합 해석'], ...CONCL_ROWS.map((k) => b[k])].join(' ')) : null;
+    const lines = store.get('md-oneline', {});
+    const myLine = lines[state.date] || '';
+    const pastLines = Object.keys(lines).filter((d) => d !== state.date && lines[d]).sort().reverse().slice(0, 3);
     body.innerHTML = `
       <header class="page-head">
         <div>
@@ -1079,13 +1118,29 @@
       ${introCard()}
       ${run.error ? `<div class="err">${esc(run.error)} <button class="btn mini" data-act="debate-resume" type="button">이 단계부터 다시</button></div>` : ''}
       ${keyStrip()}
+      <ol class="read-steps"><li><b>①</b> 위 지표로 시장 분위기</li><li><b>②</b> 근거: BULL·BEAR와 '틀렸다고 볼 신호'</li><li><b>③</b> AI 결론과 검증 결과</li><li><b>④</b> 오늘 내 한 줄</li></ol>
 
       <div class="bento">
+        ${D.open ? `<section class="card span-7">
+          <h2><span class="step-no">②</span> 근거 · BULL vs BEAR ${D.risk ? `<span class="muted">리스크 팀: ${esc(D.risk.balance || '')}</span>` : ''}</h2>
+          <div class="duel"><div class="duel-b"><span class="duel-tag bull">BULL</span>${esc(D.open.bull ? D.open.bull.claim : '')}</div>
+          <div class="duel-b"><span class="duel-tag bear">BEAR</span>${esc(D.open.bear ? D.open.bear.claim : '')}</div></div>
+          ${D.risk ? `<p class="duel-key"><b>핵심 쟁점</b> ${esc(D.risk.key_issue || '')}</p><div class="wrong-if"><div><b>BULL이 틀렸다고 볼 신호</b> ${esc(D.risk.bull_wrong_if || '')}</div><div><b>BEAR가 틀렸다고 볼 신호</b> ${esc(D.risk.bear_wrong_if || '')}</div></div>` : ''}
+        </section>` : ''}
+
+        <section class="card ${D.open ? 'span-5' : 'span-12'}">
+          <h2>자동 신호 <span class="muted">규칙 기반 · 결론의 참고 근거</span></h2>
+          ${sigRows ? `<ul class="sig-list">${sigRows}</ul>${sigHelp}` : '<p class="muted">데이터를 불러오면 나옵니다.</p>'}
+        </section>
+
         ${b ? `<section class="card concl-hero span-8">
-          <div class="ch-top"><span class="ch-l">오늘의 결론 · AI 센터장</span><span class="ch-warn">교차검증 필요</span></div>
+          <div class="ch-top"><span class="ch-l"><span class="step-no">③</span> 오늘의 결론 · AI 센터장</span>${chTag}</div>
           ${D.headline ? `<p class="ch-head">${esc(D.headline)}</p>` : ''}
           <p class="ch-text">${esc(b['종합 해석'] || '')}</p>
-          <div class="ch-fc"><span class="ch-l">5거래일 뒤 전망</span>${fc}</div>
+          ${cautions.length ? `<p class="ch-caution">⚠ ${cautions.map(esc).join(' · ')} — 결론을 그대로 믿기보다 근거와 원자료를 함께 확인하세요.</p>` : ''}
+          ${basis ? `<p class="ch-basis">${esc(basis)}</p>` : ''}
+          <div class="ch-fc"><span class="ch-l">5거래일 뒤 전망 <span class="ch-sub">무작위로 골라도 약 33% 맞는 방식이라 참고만</span></span>${fc}</div>
+          ${term ? `<p class="ch-term"><b>오늘의 용어 · ${esc(term.word)}</b> ${esc(term.mean)}</p>` : ''}
           <div class="ch-links"><a href="#" data-act="goto-center">토론 전체 보기</a><a href="#" class="op-only" data-act="copy-ai-concl">내 결론 칸에 복사해서 고치기</a></div>
         </section>` : `<section class="card concl-hero empty span-8">
           <span class="ch-l">오늘의 결론</span>
@@ -1093,21 +1148,18 @@
           <p class="ch-text">${state.morningMsg ? esc(state.morningMsg) + ' ' : ''}평일 아침 7~8시에 자동으로 만들어집니다.<span class="op-only"> 지금 보려면 <b>지금 브리핑 만들기</b>를 누르세요. 데이터 수집, 토론, 결론까지 1~2분 걸립니다.</span></p>
         </section>`}
 
-        <section class="card span-4">
-          <h2>자동 신호 <span class="muted">규칙 기반</span></h2>
-          ${sigRows ? `<ul class="sig-list">${sigRows}</ul>${sigHelp}` : '<p class="muted">데이터를 불러오면 나옵니다.</p>'}
+        <section class="card one-line span-4">
+          <h2><span class="step-no">④</span> 오늘 내 한 줄</h2>
+          <p class="muted small">결론을 그대로 외우기보다, 내 말로 한 줄 정리해 보세요.</p>
+          <textarea id="oneLine" rows="4" maxlength="200" placeholder="예) 오늘 시장은 ○○ 때문에 ○○했고, 나는 ○○를 지켜본다.">${esc(myLine)}</textarea>
+          <div class="ol-row"><button class="btn primary mini" data-act="oneline-save" type="button">저장</button><span class="muted small" id="oneLineNote">${myLine ? '저장됨' : ''}</span></div>
+          ${pastLines.length ? `<ul class="ol-past">${pastLines.map((d) => `<li><span class="mono">${esc(md(d))}</span> ${esc(lines[d])}</li>`).join('')}</ul>` : ''}
+          <p class="muted small">이 브라우저에만 저장돼요. 다른 사람이나 서버에는 보이지 않아요.</p>
         </section>
 
-        ${b ? `<section class="card span-7">
+        ${b ? `<section class="card span-12">
           <h2>결론 세부</h2>
           <table class="g-table concl-tbl">${CONCL_ROWS.filter((k) => b[k]).map((k) => `<tr><th>${esc(k)}</th><td>${esc(b[k])}</td></tr>`).join('')}</table>
-        </section>` : ''}
-
-        ${D.open ? `<section class="card ${b ? 'span-5' : 'span-12'}">
-          <h2>BULL vs BEAR ${D.risk ? `<span class="muted">리스크 팀: ${esc(D.risk.balance || '')}</span>` : ''}</h2>
-          <div class="duel"><div class="duel-b"><span class="duel-tag bull">BULL</span>${esc(D.open.bull ? D.open.bull.claim : '')}</div>
-          <div class="duel-b"><span class="duel-tag bear">BEAR</span>${esc(D.open.bear ? D.open.bear.claim : '')}</div></div>
-          ${D.risk ? `<p class="duel-key"><b>핵심 쟁점</b> ${esc(D.risk.key_issue || '')}</p><p class="muted small">BULL이 틀렸다고 볼 신호: ${esc(D.risk.bull_wrong_if || '')}<br>BEAR가 틀렸다고 볼 신호: ${esc(D.risk.bear_wrong_if || '')}</p>` : ''}
         </section>` : ''}
 
         ${state.industry ? `<section class="card span-6"><div class="wk-head"><h2>산업 이슈</h2><a href="#" data-act="goto-industry">전체 보기</a></div>
@@ -2156,6 +2208,15 @@
         const a = act.dataset.act;
         if (a === 'goto-conclusion') { gotoTab('daily'); if ($('#myConcl')) $('#myConcl').open = true; setTimeout(() => $('#conclusionPanel').scrollIntoView({ behavior: 'smooth' }), 50); return; }
         if (a === 'goto-center') { e.preventDefault(); gotoTab('center'); return; }
+        if (a === 'oneline-save') {
+          // 오늘 내 한 줄: 로그인 없이 이 브라우저(localStorage)에만 저장
+          const t = ($('#oneLine') || {}).value || '';
+          const all = store.get('md-oneline', {});
+          if (t.trim()) all[state.date] = t.trim().slice(0, 200); else delete all[state.date];
+          store.set('md-oneline', all);
+          const n = $('#oneLineNote'); if (n) n.textContent = t.trim() ? '저장됨' : '지웠어요';
+          return;
+        }
         if (a === 'goto') { e.preventDefault(); gotoTab(act.dataset.val); return; }
         if (a === 'x-open') {
           // 요약 칸을 누르면 그 상세만 펼치고, 다시 누르면 접는다 (상세 제목줄은 요약 칸과 겹쳐서 숨김)
