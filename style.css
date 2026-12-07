@@ -1343,3 +1343,6 @@ details.x-det[open] { padding-bottom: 12px; }
 .sg-help { position: relative; }
 .sg-help[open] dl { position: absolute; z-index: 30; right: 0; bottom: calc(100% + 6px); width: min(360px, 86vw); max-height: 380px; overflow: auto;
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: 0 10px 30px rgba(0,0,0,.12); padding: 6px 14px 12px; }
+
+/* 비밀번호 없이 들어온 방문자에게는 운영자용 버튼·입력을 숨김 */
+body.visitor .op-only { display: none !important; }

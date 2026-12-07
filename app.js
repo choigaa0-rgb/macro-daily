@@ -20,6 +20,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 환경 */ } },
   };
   const settings = () => store.get('md-settings', { passcode: '', sheetUrl: '', mock: false });
+  // 비밀번호를 저장하지 않은 방문자에게는 만들기·저장·내 결론 같은 운영자용 요소를 숨긴다 (서버에서도 따로 막음)
+  const applyRole = () => document.body.classList.toggle('visitor', !settings().passcode);
   // 소개 카드를 접거나 펴면 기억 (toggle 이벤트는 버블링되지 않아 캡처로 받음)
   document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'introCard') store.set('md-intro-closed', !e.target.open); }, true);
 
@@ -354,7 +356,7 @@
 
   function renderConclusion() {
     $('#conclusionPanel').innerHTML = `
-      <details class="card concl my-concl" id="myConcl">
+      <details class="card concl my-concl op-only" id="myConcl">
         <summary><div class="my-sum"><div><h2>내 결론 직접 쓰기 <span class="muted">선택</span></h2><span class="muted small">쓰고 싶은 날만 펼치세요. 쓴 날은 '나'의 적중률도 채점돼요.</span></div><span class="my-toggle"></span></div></summary>
         <div class="concl-head"><span></span><button class="btn mini ghost" id="toggleGuides" type="button">${guidesOpen() ? '가이드 모두 접기' : '가이드 모두 펴기'}</button></div>
         <p class="hint">AI 결론을 보기 전에 내 생각을 먼저 써 보면 비교가 더 잘 돼요. 각 칸의 가이드는 오늘 데이터에 맞춰 바뀝니다.</p>
@@ -752,7 +754,7 @@
       <div class="agent chief">
         <p>토론을 다 들었으면 이제 <b>내가 센터장</b>으로 결론을 씁니다. BULL과 BEAR 중 무엇을 받아들이고 무엇을 남겨둘지 정하세요.</p>
         <div class="chief-actions">
-          <button class="btn primary" data-act="goto-conclusion" type="button" ${D.risk ? '' : 'disabled'}>내가 결론 쓰기</button>
+          <button class="btn primary op-only" data-act="goto-conclusion" type="button" ${D.risk ? '' : 'disabled'}>내가 결론 쓰기</button>
           <button class="btn" data-act="ai-chief" type="button" ${D.risk && !run.stage ? '' : 'disabled'}>${run.stage === 'chief' ? 'AI 센터장 작성 중…' : 'AI 센터장 결론 만들기'}</button>
         </div>
         <p class="muted">AI 센터장 결론은 '오늘의 브리핑' 탭에 표시되고, 내 결론과는 따로 저장돼 출처별 적중률로 비교됩니다.</p>
@@ -980,8 +982,8 @@
         </details>
         <details class="x-det" id="xScore"><summary><b>③ 사후 채점</b><span class="muted">출처별 5거래일 전망 적중률</span></summary>
         <div id="crossScore"></div></details>
-        <button class="btn primary block" id="saveBrief" type="button">오늘 브리핑 시트에 저장</button>
-        <div class="save-note" id="saveNoteBrief">AI 결론·전망·교차검증 결과가 그날 기록에 함께 저장돼 나중에 적중률이 채점됩니다.</div>
+        <button class="btn primary block op-only" id="saveBrief" type="button">오늘 브리핑 시트에 저장</button>
+        <div class="save-note op-only" id="saveNoteBrief">AI 결론·전망·교차검증 결과가 그날 기록에 함께 저장돼 나중에 적중률이 채점됩니다.</div>
       </div>`;
   }
 
@@ -1031,7 +1033,7 @@
           <li><b>데이터 대조</b> AI 문장 속 숫자를 AI가 본 실제 데이터와 자동 비교, 오래된 데이터는 경고</li>
           <li><b>증권사 리포트 대조</b> 같은 날 리포트와 결론·근거 비교</li>
           <li><b>사후 채점</b> 5거래일 뒤 실제 결과로 AI·BULL·BEAR 적중률 자동 채점</li></ol>
-          <p class="muted small">사람은 결론을 직접 쓰고, AI와 비교하며 판단력을 훈련합니다. 투자 권유가 아닌 학습용 도구예요.</p></div>
+          <p class="muted small">AI가 정리하고, 사람은 결론을 읽고 근거와 검증 결과를 확인합니다. 투자 권유가 아닌 학습용 도구예요.</p></div>
       </div>
       <div class="intro-links"><a href="#" data-act="goto-records">성과·인사이트 보기 →</a><a href="https://github.com/choigaa0-rgb/macro-daily#readme" target="_blank" rel="noopener">작동 원리 자세히 ↗</a></div>
     </details>`;
@@ -1047,8 +1049,12 @@
     const busy = !!run.stage;
     const stageName = busy ? (STAGES.find((x) => x.id === run.stage) || {}).name : '';
     const src = state.aiSrc;
-    const fc = b && b['전망'] ? `<div class="fc-grid">${S.FORECASTS.map((f) => { const v = b['전망'][f.key.replace('전망_', '')]; return v ? `<div class="fc-cell"><span>${esc(f.label)}</span><b class="${v === '상승' ? 'up' : v === '하락' ? 'down' : ''}">${v === '상승' ? '▲ ' : v === '하락' ? '▼ ' : ''}${esc(v)}</b></div>` : ''; }).join('')}</div>` : '';
-    const SIG_KEYS = ['curve', 'stockRate', 'alignment', 'dollar', 'korea', 'phase'];
+    // 5거래일 전망: 방향(상승·보합·하락)만 표시. AI가 숫자 등으로 답한 칸은 채점할 수 없어 보여주지 않는다.
+    const DIR = ['상승', '보합', '하락'];
+    const fcCells = b && b['전망'] ? S.FORECASTS.map((f) => { const v = String(b['전망'][f.key.replace('전망_', '')] || '').trim(); return DIR.includes(v) ? `<div class="fc-cell"><span>${esc(f.label)}</span><b class="${v === '상승' ? 'up' : v === '하락' ? 'down' : ''}">${v === '상승' ? '▲' : v === '하락' ? '▼' : '–'} ${esc(v)}</b></div>` : ''; }).join('') : '';
+    const fc = fcCells ? `<div class="fc-grid">${fcCells}</div>` : '<p class="muted small">오늘은 AI가 방향(상승·보합·하락) 형식으로 답하지 않아 전망을 채점하지 않습니다.</p>';
+    // 국면은 AI 센터장 '결론 세부'의 국면 판단 한 곳에서만 보여준다 (두 곳에서 다르게 나오던 문제)
+    const SIG_KEYS = ['curve', 'stockRate', 'alignment', 'dollar', 'korea'];
     const sigRows = SIG_KEYS.map((k) => sig[k] ? `<li title="${esc(SIGNAL_HELP[k] || '')}"><div class="sg-top"><span class="sg-l">${esc(SIGNAL_TITLES[k])}</span><span class="sg-v ${sig[k].tone}">${esc(sig[k].name)}</span></div>${sig[k].meaning ? `<div class="sg-m">${esc(sig[k].meaning)}</div>` : ''}</li>` : '').join('');
     const sigHelp = `<details class="sg-help"><summary>용어 풀이</summary><dl>${SIG_KEYS.filter((k) => SIGNAL_HELP[k]).map((k) => `<dt>${esc(SIGNAL_TITLES[k])}</dt><dd>${esc(SIGNAL_HELP[k])}</dd>`).join('')}</dl></details>`;
     const sv = sig.sectors;
@@ -1060,7 +1066,7 @@
           <h1 class="ph-title">${esc(niceDate(state.date))}</h1>
           <div class="ph-meta">${meta}</div>
         </div>
-        <div class="rec-actions">
+        <div class="rec-actions op-only">
           <button class="btn" data-act="load-morning" type="button" ${busy ? 'disabled' : ''}>아침 브리핑 불러오기</button>
           <button class="btn primary" id="briefMake" type="button" ${busy ? 'disabled' : ''}>${busy ? `${esc(stageName)} 진행 중…` : b ? '다시 만들기' : '지금 브리핑 만들기'}</button>
         </div>
@@ -1075,11 +1081,11 @@
           ${D.headline ? `<p class="ch-head">${esc(D.headline)}</p>` : ''}
           <p class="ch-text">${esc(b['종합 해석'] || '')}</p>
           <div class="ch-fc"><span class="ch-l">5거래일 뒤 전망</span>${fc}</div>
-          <div class="ch-links"><a href="#" data-act="goto-center">토론 전체 보기</a><a href="#" data-act="copy-ai-concl">내 결론 칸에 복사해서 고치기</a></div>
+          <div class="ch-links"><a href="#" data-act="goto-center">토론 전체 보기</a><a href="#" class="op-only" data-act="copy-ai-concl">내 결론 칸에 복사해서 고치기</a></div>
         </section>` : `<section class="card concl-hero empty span-8">
           <span class="ch-l">오늘의 결론</span>
           ${D.headline ? `<p class="ch-head">${esc(D.headline)}</p>` : ''}
-          <p class="ch-text">${state.morningMsg ? esc(state.morningMsg) + ' ' : ''}평일 아침 7~8시에 자동으로 만들어집니다. 지금 보려면 <b>지금 브리핑 만들기</b>를 누르세요. 데이터 수집, 토론, 결론까지 1~2분 걸립니다.</p>
+          <p class="ch-text">${state.morningMsg ? esc(state.morningMsg) + ' ' : ''}평일 아침 7~8시에 자동으로 만들어집니다.<span class="op-only"> 지금 보려면 <b>지금 브리핑 만들기</b>를 누르세요. 데이터 수집, 토론, 결론까지 1~2분 걸립니다.</span></p>
         </section>`}
 
         <section class="card span-4">
@@ -1113,13 +1119,7 @@
           })()}
           <p class="muted small">${esc(state.company.reason || '')}</p></section>` : ''}
 
-        ${sv && (sv.fav.length || sv.unfav.length) ? `<section class="card span-7"><h2>섹터 시사점 <span class="muted">규칙 기반</span></h2>
-          <div class="sector2">
-            <div><div class="sec-h bull">유리</div>${sv.fav.length ? `<ul>${sv.fav.map((x) => `<li><b>${esc(x.sector)}</b> <span class="muted">${esc(x.why.join(', '))}</span></li>`).join('')}</ul>` : '<p class="muted">없음</p>'}</div>
-            <div><div class="sec-h bear">불리</div>${sv.unfav.length ? `<ul>${sv.unfav.map((x) => `<li><b>${esc(x.sector)}</b> <span class="muted">${esc(x.why.join(', '))}</span></li>`).join('')}</ul>` : '<p class="muted">없음</p>'}</div>
-          </div>
-        </section>` : ''}
-        ${calendarCard(sv && (sv.fav.length || sv.unfav.length) ? 'span-5' : 'span-12')}
+        ${calendarCard('span-12')}
       </div>`;
     renderCross();
   }
@@ -1226,7 +1226,7 @@
         <div class="ph-kicker">산업 이슈</div><h1 class="ph-title">${esc(niceDate(state.date))}</h1>
         <div class="muted">${I ? `${state.industryFrom ? esc(state.industryFrom.slice(3)) + ' · ' : ''}뉴스 ${I.newsCount}건 중 ${I.issues.length}개 이슈 · ${esc(I.model || '')}${I.macroUsed ? ' · 오늘 매크로 반영' : ''}` : esc(state.industryMsg || '불러오는 중…')}</div></div>
         <div class="rec-actions"><button class="btn" data-act="load-industry" type="button" ${busy ? 'disabled' : ''}>불러오기</button>
-        <button class="btn primary" data-act="make-industry" type="button" ${busy ? 'disabled' : ''}>${busy ? '정리 중… (최대 1분)' : I ? '다시 만들기' : '지금 만들기'}</button></div></div>
+        <button class="btn primary op-only" data-act="make-industry" type="button" ${busy ? 'disabled' : ''}>${busy ? '정리 중… (최대 1분)' : I ? '다시 만들기' : '지금 만들기'}</button></div></div>
         ${I && I.headline ? `<p class="headline">${esc(I.headline)}</p>` : ''}
         <p class="hint">연합뉴스·매일경제·비즈니스포스트 RSS(제목·짧은 요약)에서 AI가 전 산업 이슈를 골라 정리합니다. 근거 기사가 없는 이슈는 자동으로 뺍니다. 원문은 링크로 확인하세요.</p>
       </div>
@@ -1378,7 +1378,7 @@
         <div class="ph-kicker">오늘의 기업</div><h1 class="ph-title">${esc(niceDate(state.date))}</h1>
         <div class="muted">${c ? `${state.companyFrom ? esc(state.companyFrom.slice(3)) + ' · ' : ''}${esc(c.reason)} · ${esc(c.model || '')}` : esc(state.companyMsg || '불러오는 중…')}</div></div>
         <div class="rec-actions"><button class="btn" data-act="load-rank" type="button" ${state.rankBusy ? 'disabled' : ''}>${state.rankBusy ? '계산 중…' : '주목도 상위 20 보기'}</button>
-        <button class="btn primary" data-act="make-company" type="button" ${busy ? 'disabled' : ''}>${busy === 'auto' ? '분석 중… (최대 1분)' : c ? '자동 선정으로 다시 만들기' : '자동 선정해서 분석'}</button></div></div>
+        <button class="btn primary op-only" data-act="make-company" type="button" ${busy ? 'disabled' : ''}>${busy === 'auto' ? '분석 중… (최대 1분)' : c ? '자동 선정으로 다시 만들기' : '자동 선정해서 분석'}</button></div></div>
         <p class="hint">주가 변동·거래량·뉴스 언급으로 고른 오늘 가장 주목받는 기업 1곳. 숫자는 DART·SEC·Yahoo에서 직접 계산하고 AI는 해석만 합니다. 투자 권유가 아닌 분석 카드예요.</p>
       </div>
 
@@ -2082,6 +2082,7 @@
     });
     $('#refreshBtn').addEventListener('click', loadMarket);
     applyBg();
+    applyRole();
     document.addEventListener('change', (e) => { if (e.target.name === 'setBg') setTheme(e.target.value); });
     $('#settingsBtn').addEventListener('click', () => {
       const s = settings();
@@ -2097,6 +2098,7 @@
       const s = { passcode: $('#setPasscode').value.trim(), sheetUrl: $('#setSheetUrl').value.trim(), mock: $('#setMock').checked, bg: ($('input[name="setBg"]:checked') || {}).value || 'pro' };
       store.set('md-settings', s);
       applyBg();
+      applyRole();
       renderRecordsShell();
       if (prev.mock !== s.mock) loadMarket();
       toast('설정을 저장했습니다', 'ok');
