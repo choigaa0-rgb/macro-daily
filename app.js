@@ -1658,7 +1658,11 @@
       box.innerHTML = `<table class="rec rec-list"><thead><tr><th>날짜</th><th>한 줄 요약</th><th>국면</th><th>AI 전망</th><th>내 결론</th></tr></thead><tbody>${state.records.map((r, i) => {
         const fc = S.FORECASTS.map((f) => { const v = r[f.key.replace('전망_', 'AI전망_')]; return v ? `<span class="fc-mini ${v === '상승' ? 'up' : v === '하락' ? 'down' : ''}">${esc(f.label.replace('미국 ', ''))} ${v === '상승' ? '▲' : v === '하락' ? '▼' : '–'}</span>` : ''; }).join('');
         const mine = r['종합 해석'] && !/^AI/.test(r['작성 방식'] || '') ? '작성' : r['종합 해석'] ? 'AI 결론 수정' : '';
-        return `<tr data-i="${i}" class="rec-row"><td class="mono">${esc(r['날짜'])}</td><td>${esc(r['한 줄 요약'] || (r['AI 종합 해석'] || '').slice(0, 60))}</td><td>${esc(r['국면 판단'] || r['자동_국면 신호'] || '')}</td><td class="fc-cell-mini">${fc || '<span class="muted">–</span>'}</td><td>${mine ? `<span class="badge good">${mine}</span>` : '<span class="muted">–</span>'}</td></tr>
+        // 국면: 브리핑 '결론 세부'와 같은 AI 센터장 판단을 보여준다 (예전엔 비어 있으면 자동 신호 값이 대신 나와 화면끼리 엇갈렸음)
+        let aiPhase = '';
+        try { aiPhase = r['AI 결론 JSON'] ? (JSON.parse(r['AI 결론 JSON'])['국면 판단'] || '') : ''; } catch (e) { aiPhase = ''; }
+        const phase = aiPhase || r['국면 판단'] || '';
+        return `<tr data-i="${i}" class="rec-row"><td class="mono">${esc(r['날짜'])}</td><td>${esc(r['한 줄 요약'] || (r['AI 종합 해석'] || '').slice(0, 60))}</td><td>${phase ? esc(phase) : '<span class="muted">–</span>'}</td><td class="fc-cell-mini">${fc || '<span class="muted">–</span>'}</td><td>${mine ? `<span class="badge good">${mine}</span>` : '<span class="muted">–</span>'}</td></tr>
         <tr class="rec-detail" hidden><td colspan="5"><div class="rec-body"><b>AI 센터장</b> ${esc(r['AI 종합 해석'] || '(없음)')}${r['종합 해석'] ? `<br><br><b>내 결론</b> ${esc(r['종합 해석'])}` : ''}</div></td></tr>`;
       }).join('')}</tbody></table>`;
       renderWeekDaily();
@@ -1675,7 +1679,7 @@
       const r = map.get(a['날짜']) || { '날짜': a['날짜'], '작성 방식': 'AI 자동' };
       Object.keys(a).forEach((k) => { if (/^(AI|BULL|BEAR)전망_/.test(k) && !r[k] && a[k]) r[k] = a[k]; });
       if (!r['AI 종합 해석'] && a['AI 종합 해석']) r['AI 종합 해석'] = a['AI 종합 해석'];
-      ['교차검증_데이터', '한국 데이터 경고', '한 줄 요약', '리스크팀 판단', '신호 기준일', '자동_국면 신호', '자동_주식 × 금리 조합', '자동_커브 패턴'].forEach((k) => { if (!r[k] && a[k]) r[k] = a[k]; });
+      ['AI 결론 JSON', '교차검증_데이터', '한국 데이터 경고', '한 줄 요약', '리스크팀 판단', '신호 기준일', '자동_국면 신호', '자동_주식 × 금리 조합', '자동_커브 패턴'].forEach((k) => { if (!r[k] && a[k]) r[k] = a[k]; });
       map.set(a['날짜'], r);
     });
     return [...map.values()].sort((x, y) => String(y['날짜']).localeCompare(String(x['날짜'])));
