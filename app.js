@@ -1075,7 +1075,6 @@
           <li><b>사후 채점</b> 5거래일 뒤 실제 결과로 AI·BULL·BEAR 적중률 자동 채점</li></ol>
           <p class="muted small">AI가 정리하고, 사람은 결론을 읽고 근거와 검증 결과를 확인합니다. 투자 권유가 아닌 학습용 도구예요.</p></div>
       </div>
-      <div class="intro-links"><a href="#" data-act="goto-records">성과·인사이트 보기 →</a><a href="https://github.com/choigaa0-rgb/macro-daily#readme" target="_blank" rel="noopener">작동 원리 자세히 ↗</a></div>
     </details>`;
   }
 
