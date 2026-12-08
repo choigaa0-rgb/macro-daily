@@ -2174,7 +2174,12 @@
       $('#setMock').checked = !!s.mock;
       const bg = $(`input[name="setBg"][value="${s.bg || 'pro'}"]`); if (bg) bg.checked = true;
       $('#settingsDialog').showModal();
+      api('/api/history?demohint=1').then((j) => {
+        if (!j.pass) return;
+        $('#demoHintPass').textContent = j.pass; $('#demoHint').hidden = false;
+      }).catch(() => {});
     });
+    $('#demoHintUse').addEventListener('click', () => { $('#setPasscode').value = $('#demoHintPass').textContent; });
     $('#settingsDialog').addEventListener('close', () => {
       if ($('#settingsDialog').returnValue !== 'save') { applyBg(); return; }
       const prev = settings();

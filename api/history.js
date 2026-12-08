@@ -7,6 +7,11 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: '읽기 전용입니다.' });
   // 화면에서 '내가 어떤 권한인지'만 확인 (admin / showcase / demo). 비밀번호 값은 돌려주지 않음
   if (new URL(req.url, 'http://x').searchParams.get('whoami') === '1') return sendJson(res, 200, { ok: true, role: role(req) || 'none' });
+  // 설정 창에 시연용 비밀번호를 보여줌 (링크를 아는 사람만 보는 사이트라서). SHOW_DEMO_PASS=0 이면 숨김
+  if (new URL(req.url, 'http://x').searchParams.get('demohint') === '1') {
+    const show = process.env.SHOW_DEMO_PASS !== '0' && process.env.DEMO_PASSCODE;
+    return sendJson(res, 200, { ok: true, pass: show ? process.env.DEMO_PASSCODE : '' });
+  }
   const hook = process.env.SHEET_WEBHOOK_URL;
   if (!hook) return sendJson(res, 500, { ok: false, error: 'SHEET_WEBHOOK_URL이 설정되지 않았습니다.' });
 
