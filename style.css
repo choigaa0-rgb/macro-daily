@@ -1302,8 +1302,6 @@ details.x-det[open] { padding-bottom: 12px; }
 .intro p { font-size: 13.5px; line-height: 1.6; margin: 0 0 6px; }
 .intro-flow { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
 .intro-flow li { margin-bottom: 4px; }
-.intro-links { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; }
-.intro-links a { color: var(--accent-2); text-decoration: none; font-weight: 650; }
 
 /* 레이아웃 다듬기 */
 .page-head + .intro { margin-top: -4px; }
