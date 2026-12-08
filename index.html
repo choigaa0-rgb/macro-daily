@@ -111,10 +111,15 @@
   <dialog id="settingsDialog">
     <form method="dialog" class="settings">
       <h3>설정</h3>
-      <label>관리자 비밀번호 (비워 두면 체험 모드: AI 실행은 되고 저장은 안 됨)
+      <label>비밀번호
         <input type="password" id="setPasscode" autocomplete="off" />
+        <ul class="pass-modes">
+          <li><b>비워 두기</b> 체험 모드 · 자동 브리핑 보기, 가벼운 AI 기능만</li>
+          <li><b>시연용 비밀번호</b> 시연 모드 · 다시 만들기 등 AI 기능 모두 실행, 저장은 안 됨</li>
+          <li><b>관리자 비밀번호</b> 운영자 · 모든 기능과 기록 저장</li>
+        </ul>
       </label>
-      <label>구글 시트 주소 ('기록과 적중률'의 '구글 시트 열기' 버튼용)
+      <label class="admin-only op-only">구글 시트 주소 ('기록과 적중률'의 '구글 시트 열기' 버튼용)
         <input type="url" id="setSheetUrl" placeholder="https://docs.google.com/spreadsheets/..." />
       </label>
       <div class="bg-pick"><span>색 테마</span>
