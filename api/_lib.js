@@ -8,10 +8,13 @@ function sendJson(res, status, body) {
 }
 
 const NEED_PASS = '새로 만들기와 저장은 관리자 비밀번호가 필요합니다. 매일 아침 자동으로 만들어진 결과는 비밀번호 없이 \'불러오기\'로 볼 수 있습니다.';
-const DEMO_NO_SAVE = '체험 모드에서는 시트에 저장되지 않습니다. 화면에 나온 결과는 그대로 볼 수 있습니다.';
-// 요청한 사람의 권한: 'admin'(관리자·아침 자동 실행) | 'demo'(체험 모드: AI 실행은 되고 저장은 안 됨) | null
+const DEMO_NO_SAVE = '체험·시연 모드에서는 시트에 저장되지 않습니다. 화면에 나온 결과는 그대로 볼 수 있습니다.';
+// 요청한 사람의 권한
+//  'admin'    관리자·아침 자동 실행: 모든 기능 + 시트 저장
+//  'showcase' 시연용 비밀번호(DEMO_PASSCODE): 다시 만들기 등 AI 기능은 모두 쓰되 저장은 안 됨 (공용 기록·적중률 보호)
+//  'demo'     비밀번호 없는 방문자(체험 모드): 보기 + 가벼운 AI 기능만, 저장 안 됨
+//  null       OPEN_DEMO=0 이고 비밀번호가 없을 때
 // APP_PASSCODE를 설정하지 않았으면(로컬 개발) 누구나 관리자
-// 비밀번호 없이 들어온 사람은 기본으로 체험 모드. OPEN_DEMO=0 이면 끄고, 그때는 DEMO_PASSCODE가 있어야 체험 모드
 function role(req) {
   const admin = process.env.APP_PASSCODE;
   if (!admin) return 'admin';
@@ -19,16 +22,17 @@ function role(req) {
   const given = req.headers['x-app-passcode'] || url.searchParams.get('pass');
   if (given && given === admin) return 'admin';
   if (process.env.CRON_SECRET && req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`) return 'admin';
-  const demo = process.env.DEMO_PASSCODE;
-  if (demo && given && given === demo) return 'demo';
+  const show = process.env.DEMO_PASSCODE;
+  if (show && given && given === show) return 'showcase';
   if (process.env.OPEN_DEMO !== '0') return 'demo';
   return null;
 }
+const isGuest = (r) => r === 'demo' || r === 'showcase';
 // 통과하면 권한 문자열을 돌려주고, 아니면 401 응답 후 null
 function checkPasscode(req, res, { allowDemo = true } = {}) {
   const r = role(req);
-  if (r === 'admin' || (r === 'demo' && allowDemo)) return r;
-  sendJson(res, r === 'demo' ? 403 : 401, { ok: false, error: r === 'demo' ? DEMO_NO_SAVE : NEED_PASS });
+  if (r === 'admin' || (isGuest(r) && allowDemo)) return r;
+  sendJson(res, isGuest(r) ? 403 : 401, { ok: false, error: isGuest(r) ? DEMO_NO_SAVE : NEED_PASS });
   return null;
 }
 
@@ -39,20 +43,27 @@ function checkPasscode(req, res, { allowDemo = true } = {}) {
 // 서버(함수 인스턴스)마다 따로 세는 간단한 제한이라 완벽하진 않지만, 무분별한 반복 호출은 막습니다.
 const DEMO_HEAVY_MSG = '체험 모드에서는 매일 아침 자동으로 만든 결과를 보여드려요. \'불러오기\'로 확인하세요. (새로 만들기는 관리자만 가능)';
 const DEMO_LIMIT_MSG = '체험 모드의 AI 사용 횟수를 다 썼어요. 잠시 뒤 다시 시도하거나, 저장된 결과를 불러와 보세요.';
+const SHOW_LIMIT_MSG = '오늘 시연용 AI 사용 횟수를 다 썼어요. 저장된 결과는 계속 볼 수 있어요.';
 const demoCount = { day: '', total: 0, ip: new Map() };
+const showCount = { day: '', total: 0, ip: new Map() };
 function demoGate(req, res, kind = 'light') {
-  if (role(req) !== 'demo') return true;
+  const r = role(req);
+  if (!isGuest(r)) return true;
+  const show = r === 'showcase';
   if (process.env.DEMO_AI === '0') { sendJson(res, 403, { ok: false, error: DEMO_LIMIT_MSG }); return false; }
-  if (kind === 'heavy' && process.env.DEMO_HEAVY !== '1') { sendJson(res, 403, { ok: false, error: DEMO_HEAVY_MSG }); return false; }
+  // 시연용은 다시 만들기(heavy)도 허용. 결과는 화면에만 보이고 저장되지 않음
+  if (!show && kind === 'heavy' && process.env.DEMO_HEAVY !== '1') { sendJson(res, 403, { ok: false, error: DEMO_HEAVY_MSG }); return false; }
+  const count = show ? showCount : demoCount;
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  if (demoCount.day !== today) { demoCount.day = today; demoCount.total = 0; demoCount.ip.clear(); }
-  const perHour = Number(process.env.DEMO_IP_PER_HOUR || 5);
-  const perDay = Number(process.env.DEMO_DAILY || 40);
+  if (count.day !== today) { count.day = today; count.total = 0; count.ip.clear(); }
+  // 시연용: 브리핑 다시 만들기 한 번에 AI 호출이 4번(토론 단계별) 들어가서 한도를 넉넉하게 둠
+  const perHour = Number(show ? process.env.SHOWCASE_IP_PER_HOUR || 40 : process.env.DEMO_IP_PER_HOUR || 5);
+  const perDay = Number(show ? process.env.SHOWCASE_DAILY || 80 : process.env.DEMO_DAILY || 40);
   const ip = String(req.headers['x-forwarded-for'] || req.socket && req.socket.remoteAddress || 'x').split(',')[0].trim();
   const now = Date.now();
-  const hits = (demoCount.ip.get(ip) || []).filter((t) => now - t < 3600000);
-  if (demoCount.total >= perDay || hits.length >= perHour) { sendJson(res, 429, { ok: false, error: DEMO_LIMIT_MSG }); return false; }
-  hits.push(now); demoCount.ip.set(ip, hits); demoCount.total++;
+  const hits = (count.ip.get(ip) || []).filter((t) => now - t < 3600000);
+  if (count.total >= perDay || hits.length >= perHour) { sendJson(res, 429, { ok: false, error: show ? SHOW_LIMIT_MSG : DEMO_LIMIT_MSG }); return false; }
+  hits.push(now); count.ip.set(ip, hits); count.total++;
   return true;
 }
 
@@ -272,4 +283,4 @@ async function retrySkip({ sheet, field, cutoffMin, now = new Date() }) {
   return '';
 }
 
-module.exports = { NEED_PASS, DEMO_NO_SAVE, demoGate, role, sendJson, checkPasscode, fetchWithTimeout, readBody, callGemini, listModels, pickLight, sheetPost, sheetRows, isAuthorized, parseJsonLoose, kstDate, cleanChoice, cleanChief, cleanDirection, cleanForecast, retrySkip, kstMinutes };
+module.exports = { NEED_PASS, DEMO_NO_SAVE, demoGate, role, isGuest, sendJson, checkPasscode, fetchWithTimeout, readBody, callGemini, listModels, pickLight, sheetPost, sheetRows, isAuthorized, parseJsonLoose, kstDate, cleanChoice, cleanChief, cleanDirection, cleanForecast, retrySkip, kstMinutes };
