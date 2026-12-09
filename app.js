@@ -1785,7 +1785,7 @@
       ${!anyScored ? '<p class="muted small pending-note">전망은 5거래일이 지나야 채점돼요. 첫 결과는 다음 주에 나와요.</p>' : ''}
       <div class="card"><h2>날짜별 AI 센터장 전망과 결과 <span class="muted">5거래일 뒤 방향 · 보합 기준 ${S.FORECASTS.map((f) => `${esc(f.label.replace('미국 ', ''))} ${esc(f.unitText)}`).join(' · ')}</span></h2>
         <table class="rec score-list"><thead><tr><th>날짜</th>${S.FORECASTS.map((f) => `<th>${esc(f.label)}</th>`).join('')}</tr></thead>
-        <tbody>${rows.map((r) => `<tr><td class="mono">${esc(r['날짜'])}</td>${S.FORECASTS.map((f) => { const c = r[f.key.replace('전망_', 'AI전망_')]; return `<td>${mark(one(r, f, 'AI전망_'), c)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
+        <tbody>${rows.map((r) => `<tr><td class="mono">${(() => { const d = String(r['날짜'] || ''); return /^\d{4}-/.test(d) ? `<span class="yr">${esc(d.slice(0, 5))}</span>${esc(d.slice(5))}` : esc(d); })()}</td>${S.FORECASTS.map((f) => { const c = r[f.key.replace('전망_', 'AI전망_')]; return `<td>${mark(one(r, f, 'AI전망_'), c)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
         <p class="muted small">기준: 기록한 날 직전 거래일 종가 → 5거래일 뒤 종가. 약 6개월보다 오래된 기록은 '기간 지남'으로 표시돼요.</p></div>`;
     renderInsights();
     renderGuides();

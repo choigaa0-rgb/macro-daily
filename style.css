@@ -1384,3 +1384,17 @@ body.visitor .op-only { display: none !important; }
 
 /* 시연용 비밀번호: AI 기능은 모두 보이고 저장 버튼만 숨김 */
 body.showcase .admin-only { display: none !important; }
+
+/* 휴대폰: 기록과 적중률 표가 화면 밖으로 나가 하단 탭 바까지 밀리던 문제 */
+@media (max-width: 640px) {
+  table.score-list, table.ins-tbl, table.rec-list { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.score-list th, table.score-list td { padding: 7px 3px; }
+  table.score-list .yr { display: none; }
+  .score-list .sc { font-size: 11px; padding: 2px 6px; }
+  .rec-list td.fc-cell-mini { white-space: normal; width: 92px; }
+  .ins-tbl th { white-space: normal; font-size: 11.5px; }
+  .ins-tbl td, .ins-tbl th { font-size: 12px; padding-right: 6px; }
+  .ins-tbl td:not(:first-child) { white-space: nowrap; }
+  .ins-tbl td:first-child { min-width: 92px; }
+  #view-daily .tile .t-label { white-space: normal; overflow: visible; }
+}
